@@ -1,7 +1,7 @@
 # Social Learning Management System (LMS)
 **Social Learning Management System (LMS)** · Classification: Full Stack
 
-> Private client work — the source code is not public.
+> The source code is not published in this repository.
 
 ## Project Overview
 LMS with courses, video streaming, quizzes, certificates, and live sessions.
