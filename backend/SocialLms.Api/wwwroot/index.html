@@ -48,7 +48,7 @@ let lang = 'en';
 const el = id => document.getElementById(id);
 function dir() { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; }
 function t(k) { return T[lang][k]; }
-async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(r.status); const text = await r.text(); return text ? JSON.parse(text) : null; }
 function showError() { el('msg').textContent = t('failed'); el('msg').hidden = false; setTimeout(() => el('msg').hidden = true, 4000); }
 async function refresh() {
   dir();
@@ -84,8 +84,10 @@ async function loadMine() {
     el('mine').innerHTML = mine.map(c => `<div class="card"><strong></strong></div>`).join('');
     [...el('mine').querySelectorAll('strong')].forEach((s, i) => s.textContent = mine[i].title);
     el('who').textContent = ' · ' + el('email').value;
+    for (const id of ['email','password','btn-login','btn-register']) el(id).hidden = true;
     el('btn-logout').hidden = false;
-  } catch { el('mine-title').hidden = true; el('btn-logout').hidden = true; }
+  } catch { el('mine-title').hidden = true; el('btn-logout').hidden = true; el('who').textContent = '';
+    for (const id of ['email','password','btn-login','btn-register']) el(id).hidden = false; }
 }
 el('btn-register').onclick = async () => {
   try { await api('/register', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email:el('email').value, password:el('password').value})});
@@ -96,7 +98,7 @@ el('btn-login').onclick = async () => {
   try { await api('/login?useCookies=true', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email:el('email').value, password:el('password').value})}); refresh(); }
   catch { showError(); }
 };
-el('btn-logout').onclick = () => location.reload();
+el('btn-logout').onclick = async () => { try { await api('/logout', {method:'POST'}); } catch {} location.reload(); };
 el('lang-en').onclick = e => { e.preventDefault(); lang = 'en'; refresh(); };
 el('lang-ar').onclick = e => { e.preventDefault(); lang = 'ar'; refresh(); };
 refresh();
