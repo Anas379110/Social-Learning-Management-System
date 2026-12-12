@@ -64,6 +64,16 @@ public class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task LogoutClearsCookieSession()
+    {
+        var client = ClientWithCookies();
+        await Login(client, $"logout-{Guid.NewGuid():N}@test.dev");
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/my/courses")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/logout", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/my/courses")).StatusCode);
+    }
+
+    [Fact]
     public async Task AnonymousCannotEnrollOrListOwn()
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
