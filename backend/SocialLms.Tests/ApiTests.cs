@@ -111,3 +111,15 @@ public class PageTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains("Social LMS", await response.Content.ReadAsStringAsync());
     }
 }
+
+public class SeedTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    [Fact]
+    public async Task SeededCoursesAppearInCatalog()
+    {
+        var client = factory.CreateClient();
+        var body = await client.GetStringAsync("/api/courses");
+        Assert.Contains("aspnet-core-foundations", body);
+        Assert.Contains("signalr-realtime", body);
+    }
+}
