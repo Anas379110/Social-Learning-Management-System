@@ -1,0 +1,14 @@
+name: docker
+
+on:
+  push:
+    branches: [build/lms-foundation]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image (tests run in the build stage)
+        run: docker build -t social-lms .
