@@ -61,6 +61,12 @@ using (var scope = app.Services.CreateScope())
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapIdentityApi<IdentityUser>();
 
+app.MapPost("/logout", async (SignInManager<IdentityUser> signIn) =>
+{
+    await signIn.SignOutAsync();
+    return Results.Ok();
+}).RequireAuthorization();
+
 app.MapGet("/api/courses", async (CatalogService catalog) =>
     Results.Ok((await catalog.ListCourses()).Select(c => new
     {
