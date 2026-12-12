@@ -2,7 +2,7 @@ name: docker
 
 on:
   push:
-    branches: [build/lms-foundation]
+    branches: [build/lms-foundation, main]
   workflow_dispatch:
 
 jobs:
