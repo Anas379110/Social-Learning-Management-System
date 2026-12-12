@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social LMS</title>
+<style>
+  body { margin:0; font-family:"Segoe UI", Tahoma, Arial, sans-serif; background:#f6f8fa; color:#1a2332; line-height:1.6; }
+  header { background:#fff; border-bottom:1px solid #d9e2ec; padding:0.9rem 1.2rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.8rem; align-items:center; }
+  .brand { font-weight:700; color:#24407c; }
+  main { max-width:960px; margin:1.4rem auto; padding:0 1rem; }
+  .card { background:#fff; border:1px solid #d9e2ec; border-radius:10px; padding:1rem 1.1rem; margin-bottom:0.8rem; }
+  button { background:#24407c; color:#fff; border:none; border-radius:8px; padding:0.5rem 1rem; font:inherit; cursor:pointer; }
+  input { padding:0.5rem 0.7rem; border:1px solid #d9e2ec; border-radius:6px; font:inherit; }
+  .muted { color:#5b6b82; font-size:0.92rem; }
+  #auth { display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">Social LMS</span>
+  <span>
+    <a href="#" id="lang-en">English</a> · <a href="#" id="lang-ar">العربية</a>
+    <span id="who" class="muted"></span>
+  </span>
+</header>
+<main>
+  <section id="auth">
+    <input id="email" type="email" placeholder="email">
+    <input id="password" type="password" placeholder="password">
+    <button id="btn-register" type="button"></button>
+    <button id="btn-login" type="button"></button>
+    <button id="btn-logout" type="button" hidden></button>
+  </section>
+  <p id="msg" role="alert" hidden></p>
+  <h1 id="courses-title"></h1>
+  <section id="courses"></section>
+  <h2 id="mine-title" hidden></h2>
+  <section id="mine"></section>
+</main>
+<script>
+const T = {
+  en: {courses:'Courses', mine:'My courses', login:'Log in', register:'Register', logout:'Log out', enroll:'Enroll', enrolled:'Enrolled', lessons:'lessons', needlogin:'Log in to enroll', failed:'Action failed'},
+  ar: {courses:'المقررات', mine:'مقرراتي', login:'تسجيل الدخول', register:'إنشاء حساب', logout:'تسجيل الخروج', enroll:'سجّل', enrolled:'مسجّل', lessons:'درساً', needlogin:'سجّل الدخول للتسجيل في مقرر', failed:'تعذّر الإجراء'}
+};
+let lang = 'en';
+const el = id => document.getElementById(id);
+function dir() { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; }
+function t(k) { return T[lang][k]; }
+async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(r.status); return r.json(); }
+function showError() { el('msg').textContent = t('failed'); el('msg').hidden = false; setTimeout(() => el('msg').hidden = true, 4000); }
+async function refresh() {
+  dir();
+  el('courses-title').textContent = t('courses');
+  el('btn-login').textContent = t('login');
+  el('btn-register').textContent = t('register');
+  el('btn-logout').textContent = t('logout');
+  const courses = await api('/api/courses');
+  el('courses').innerHTML = '';
+  for (const c of courses) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<strong></strong> <span class="muted"></span><br><span class="desc"></span><br>`;
+    card.querySelector('strong').textContent = c.title;
+    card.querySelector('.muted').textContent = c.lessons + ' ' + t('lessons');
+    card.querySelector('.desc').textContent = c.summary;
+    const btn = document.createElement('button');
+    btn.textContent = t('enroll');
+    btn.onclick = async () => {
+      try { const r = await api(`/api/courses/${c.id}/enroll`, {method:'POST'}); btn.textContent = t('enrolled'); btn.disabled = true; loadMine(); }
+      catch { el('msg').textContent = t('needlogin'); el('msg').hidden = false; setTimeout(() => el('msg').hidden = true, 4000); }
+    };
+    card.appendChild(btn);
+    el('courses').appendChild(card);
+  }
+  loadMine();
+}
+async function loadMine() {
+  try {
+    const mine = await api('/api/my/courses');
+    el('mine-title').hidden = false;
+    el('mine-title').textContent = t('mine');
+    el('mine').innerHTML = mine.map(c => `<div class="card"><strong></strong></div>`).join('');
+    [...el('mine').querySelectorAll('strong')].forEach((s, i) => s.textContent = mine[i].title);
+    el('who').textContent = ' · ' + el('email').value;
+    el('btn-logout').hidden = false;
+  } catch { el('mine-title').hidden = true; el('btn-logout').hidden = true; }
+}
+el('btn-register').onclick = async () => {
+  try { await api('/register', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email:el('email').value, password:el('password').value})});
+        await api('/login?useCookies=true', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email:el('email').value, password:el('password').value})}); refresh(); }
+  catch { showError(); }
+};
+el('btn-login').onclick = async () => {
+  try { await api('/login?useCookies=true', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email:el('email').value, password:el('password').value})}); refresh(); }
+  catch { showError(); }
+};
+el('btn-logout').onclick = () => location.reload();
+el('lang-en').onclick = e => { e.preventDefault(); lang = 'en'; refresh(); };
+el('lang-ar').onclick = e => { e.preventDefault(); lang = 'ar'; refresh(); };
+refresh();
+</script>
+</body>
+</html>
