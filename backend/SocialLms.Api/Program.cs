@@ -5,8 +5,21 @@ using SocialLms.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var pgHost = builder.Configuration["LMS_POSTGRES_HOST"];
 builder.Services.AddDbContext<LmsDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("Lms") ?? "Data Source=lms.db"));
+{
+    if (!string.IsNullOrEmpty(pgHost))
+    {
+        options.UseNpgsql($"Host={pgHost};Port={builder.Configuration["LMS_POSTGRES_PORT"] ?? "5432"};" +
+                          $"Database={builder.Configuration["LMS_POSTGRES_NAME"]};" +
+                          $"Username={builder.Configuration["LMS_POSTGRES_USER"]};" +
+                          $"Password={builder.Configuration["LMS_POSTGRES_PASSWORD"]}");
+    }
+    else
+    {
+        options.UseSqlite(builder.Configuration.GetConnectionString("Lms") ?? "Data Source=lms.db");
+    }
+});
 builder.Services.AddAuthorization();
 builder.Services.AddIdentityApiEndpoints<IdentityUser>(options =>
     {
@@ -27,7 +40,22 @@ app.UseStaticFiles();
 
 using (var scope = app.Services.CreateScope())
 {
-    scope.ServiceProvider.GetRequiredService<LmsDbContext>().Database.EnsureCreated();
+    var db = scope.ServiceProvider.GetRequiredService<LmsDbContext>();
+    db.Database.EnsureCreated();
+    if (!db.Courses.Any())
+    {
+        var catalog = scope.ServiceProvider.GetRequiredService<CatalogService>();
+        var aspnet = await catalog.CreateCourse("aspnet-core-foundations", "ASP.NET Core Foundations", "Build web APIs and apps on ASP.NET Core 8.");
+        await catalog.AddLesson(aspnet.Id, "Minimal APIs");
+        await catalog.AddLesson(aspnet.Id, "Dependency injection");
+        await catalog.AddLesson(aspnet.Id, "Identity and cookies");
+        var efcore = await catalog.CreateCourse("ef-core-data-access", "Data Access with EF Core", "Model, query and test data with EF Core.");
+        await catalog.AddLesson(efcore.Id, "DbContext and entities");
+        await catalog.AddLesson(efcore.Id, "Concurrency-safe writes");
+        var signalr = await catalog.CreateCourse("signalr-realtime", "Real-time Apps with SignalR", "Push updates to browsers with SignalR hubs.");
+        await catalog.AddLesson(signalr.Id, "Hubs and connections");
+        await catalog.AddLesson(signalr.Id, "Groups and broadcast");
+    }
 }
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
