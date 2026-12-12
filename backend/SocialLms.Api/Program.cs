@@ -22,6 +22,9 @@ builder.Services.AddScoped<EnrollmentService>();
 
 var app = builder.Build();
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<LmsDbContext>().Database.EnsureCreated();
