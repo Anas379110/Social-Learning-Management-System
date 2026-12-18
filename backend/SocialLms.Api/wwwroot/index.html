@@ -50,18 +50,24 @@ const T = {
   ar: {courses:'المقررات', mine:'مقرراتي', login:'تسجيل الدخول', register:'إنشاء حساب', logout:'تسجيل الخروج', enroll:'سجّل', enrolled:'مسجّل', lessons:'درساً', needlogin:'سجّل الدخول للتسجيل في مقرر', failed:'تعذّر الإجراء'}
 };
 let lang = 'en';
+let refreshVersion = 0;
+let mineVersion = 0;
 const el = id => document.getElementById(id);
 function dir() { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; }
 function t(k) { return T[lang][k]; }
 async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(r.status); const text = await r.text(); return text ? JSON.parse(text) : null; }
 function showError() { el('msg').textContent = t('failed'); el('msg').hidden = false; setTimeout(() => el('msg').hidden = true, 4000); }
 async function refresh() {
+  const version = ++refreshVersion;
   dir();
   el('courses-title').textContent = t('courses');
   el('btn-login').textContent = t('login');
   el('btn-register').textContent = t('register');
   el('btn-logout').textContent = t('logout');
-  const courses = await api('/api/courses');
+  let courses;
+  try { courses = await api('/api/courses'); }
+  catch { if (version === refreshVersion) showError(); return; }
+  if (version !== refreshVersion) return;
   el('courses').innerHTML = '';
   for (const c of courses) {
     const card = document.createElement('div');
@@ -72,9 +78,20 @@ async function refresh() {
     card.querySelector('.desc').textContent = c.summary;
     const btn = document.createElement('button');
     btn.textContent = t('enroll');
+    btn.dataset.courseId = c.id;
+    btn.disabled = true;
     btn.onclick = async () => {
-      try { const r = await api(`/api/courses/${c.id}/enroll`, {method:'POST'}); btn.textContent = t('enrolled'); btn.disabled = true; loadMine(); }
-      catch { el('msg').textContent = t('needlogin'); el('msg').hidden = false; setTimeout(() => el('msg').hidden = true, 4000); }
+      btn.disabled = true;
+      try {
+        await api(`/api/courses/${c.id}/enroll`, {method:'POST'});
+        btn.textContent = t('enrolled');
+        await loadMine();
+      } catch (error) {
+        btn.disabled = false;
+        if (error.message === '401' || error.message === '403') {
+          el('msg').textContent = t('needlogin'); el('msg').hidden = false; setTimeout(() => el('msg').hidden = true, 4000);
+        } else { showError(); }
+      }
     };
     card.appendChild(btn);
     el('courses').appendChild(card);
@@ -82,17 +99,30 @@ async function refresh() {
   loadMine();
 }
 async function loadMine() {
-  try {
-    const mine = await api('/api/my/courses');
-    el('mine-title').hidden = false;
-    el('mine-title').textContent = t('mine');
-    el('mine').innerHTML = mine.map(c => `<div class="card"><strong></strong></div>`).join('');
-    [...el('mine').querySelectorAll('strong')].forEach((s, i) => s.textContent = mine[i].title);
-    el('who').textContent = ' · ' + el('email').value;
-    for (const id of ['email','password','btn-login','btn-register']) el(id).hidden = true;
-    el('btn-logout').hidden = false;
-  } catch { el('mine-title').hidden = true; el('btn-logout').hidden = true; el('who').textContent = '';
-    for (const id of ['email','password','btn-login','btn-register']) el(id).hidden = false; }
+  const version = ++mineVersion;
+  let mine = null;
+  try { mine = await api('/api/my/courses'); } catch {}
+  if (version !== mineVersion) return;
+  const enrolledIds = new Set((mine || []).map(c => String(c.id)));
+  for (const button of el('courses').querySelectorAll('[data-course-id]')) {
+    const enrolled = enrolledIds.has(button.dataset.courseId);
+    button.textContent = t(enrolled ? 'enrolled' : 'enroll');
+    button.disabled = enrolled;
+  }
+  el('mine-title').hidden = !mine;
+  el('mine-title').textContent = t('mine');
+  el('mine').replaceChildren();
+  for (const course of mine || []) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const title = document.createElement('strong');
+    title.textContent = course.title;
+    card.appendChild(title);
+    el('mine').appendChild(card);
+  }
+  el('who').textContent = mine && el('email').value ? ' · ' + el('email').value : '';
+  for (const id of ['email','password','btn-login','btn-register']) el(id).hidden = !!mine;
+  el('btn-logout').hidden = !mine;
 }
 el('btn-register').onclick = async () => {
   try { await api('/register', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email:el('email').value, password:el('password').value})});
